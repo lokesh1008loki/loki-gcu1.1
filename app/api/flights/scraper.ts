@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 
-const aura = "https://seomanager.site/gcu-scrapling/api";
+const aura = "https://gcu-scrapling.seomanager.site/api";
 
 export async function postToScraper(req: NextRequest, path: string, body: unknown) {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
