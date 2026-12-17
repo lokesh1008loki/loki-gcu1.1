@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
+import { postToScraper } from "../scraper";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -276,24 +277,23 @@ export async function POST(req: NextRequest) {
 
     // Notify scraper backend to record inquiry linkage for this quoteId (non-blocking)
     if (inquiry.quoteId) {
-      try {
-        const scraperUrl = process.env.SCRAPER_API_URL || "http://127.0.0.1:5001";
-        fetch(`${scraperUrl}/api/quotations/${encodeURIComponent(inquiry.quoteId)}/inquiry`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            inquiryId: inquiry.id,
-            inquiryNumber: inquiry.inquiryNumber,
-            totalPrice: inquiry.totalPrice,
-            passengersCount: inquiry.totalPassengers,
-            currency: inquiry.currency,
-            status: inquiry.status
-          }),
-        }).catch((err) => {
-          // Log only, do not block customer inquiry
-          console.warn("[GCU Flight Inquiry] Scraper notification skipped:", err?.message || err);
-        });
-      } catch (_) {}
+      const path = `quotations/${encodeURIComponent(inquiry.quoteId)}/inquiry`;
+      const details = {
+        inquiryId: inquiry.id,
+        inquiryNumber: inquiry.inquiryNumber,
+        totalPrice: inquiry.totalPrice,
+        passengersCount: inquiry.totalPassengers,
+        currency: inquiry.currency,
+        status: inquiry.status,
+      };
+      after(async () => {
+        try {
+          const response = await postToScraper(req, path, details);
+          if (!response.ok) console.warn("Flight inquiry sync returned HTTP", response.status);
+        } catch {
+          console.warn("Flight inquiry sync unavailable");
+        }
+      });
     }
 
     return NextResponse.json({
